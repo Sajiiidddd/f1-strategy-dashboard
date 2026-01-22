@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>F1 Neural Strategist | Pro Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module" src="https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Titillium+Web:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        /* F1 Aesthetic */
+        :root { --f1-red: #FF1801; --glass: rgba(255, 255, 255, 0.05); }
+        body { background-color: #0B0C10; color: #E5E7EB; font-family: 'Titillium Web', sans-serif; }
+        h1, h2, h3, .brand-font { font-family: 'Orbitron', sans-serif; }
+        
+        .glass-panel { background: var(--glass); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0B0C10; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+
+        /* Podium Animations */
+        .podium-step { transition: height 1s cubic-bezier(0.34, 1.56, 0.64, 1); }
+        .driver-img.glow { box-shadow: 0 0 30px rgba(255, 24, 1, 0.5); border-color: var(--f1-red); }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen selection:bg-red-900 selection:text-white">
+
+    <nav class="fixed top-0 w-full h-20 border-b border-white/10 bg-[#0B0C10]/90 backdrop-blur-md z-50 px-6 md:px-12 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+            <span class="text-4xl">🏎️</span>
+            <div>
+                <h1 class="text-xl font-black tracking-widest text-white">NEURAL<span class="text-[#FF1801]">STRATEGIST</span></h1>
+                <p class="text-[10px] text-gray-500 uppercase tracking-[0.3em] font-bold">Transformer Engine v2.0 • Hybrid Cache</p>
+            </div>
+        </div>
+        <div class="hidden md:flex gap-8 text-right">
+            <div>
+                <div class="text-[10px] text-gray-500 font-bold uppercase tracking-wider">Top-3 Accuracy</div>
+                <div class="text-xl font-bold text-[#FF1801] brand-font">95.47%</div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="flex-grow pt-28 pb-12 px-4 md:px-8 max-w-[1600px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <div class="lg:col-span-4 space-y-6">
+            
+            <div class="flex border-b border-gray-800">
+                <button onclick="setMode('manual')" id="btn-mode-manual" class="flex-1 py-3 text-xs font-bold text-gray-500 hover:text-white transition uppercase tracking-wider">Single Driver</button>
+                <button onclick="setMode('grid')" id="btn-mode-grid" class="flex-1 py-3 text-xs font-bold text-white border-b-2 border-[#FF1801] uppercase tracking-wider">Full Grid Sim</button>
+            </div>
+
+            <div id="mode-manual" class="hidden space-y-6">
+                <div class="glass-panel p-6">
+                    <h3 class="text-xs font-bold text-gray-400 mb-4 uppercase">Driver Profile</h3>
+                    <select id="driver-select" class="w-full bg-[#1A1A24] text-white border border-gray-700 rounded p-3 text-sm focus:border-[#FF1801] outline-none" onchange="updateDriverAsset()">
+                        <option value="1" data-img="https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png.transform/2col/image.png">Max Verstappen (Red Bull)</option>
+                        <option value="44" data-img="https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LEWHAM01_Lewis_Hamilton/lewham01.png.transform/2col/image.png">Lewis Hamilton (Mercedes)</option>
+                        <option value="4" data-img="https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png.transform/2col/image.png">Lando Norris (McLaren)</option>
+                    </select>
+                </div>
+                
+                <div class="glass-panel p-6 space-y-4">
+                    <div class="flex justify-between text-xs font-bold uppercase text-gray-500"><span>Lap</span><span id="val-lap" class="text-white">45</span></div>
+                    <input type="range" id="lap" min="1" max="70" value="45" class="w-full accent-[#FF1801]" oninput="document.getElementById('val-lap').innerText=this.value">
+                    
+                    <div class="flex justify-between text-xs font-bold uppercase text-gray-500"><span>Position</span><span id="val-pos" class="text-white">5</span></div>
+                    <input type="range" id="pos" min="1" max="20" value="5" class="w-full accent-[#FF1801]" oninput="document.getElementById('val-pos').innerText=this.value">
+                    
+                    <button onclick="runSinglePrediction()" class="w-full bg-[#FF1801] hover:bg-red-600 text-white font-bold py-4 rounded shadow-lg transition uppercase text-sm tracking-widest mt-4">Predict Finish</button>
+                </div>
+            </div>
+
+            <div id="mode-grid" class="space-y-6">
+                <div class="glass-panel p-6 space-y-5">
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-gray-500 block mb-2">Select Season</label>
+                        <div class="flex gap-2">
+                            <button onclick="setYear(2023)" class="year-btn flex-1 bg-[#FF1801] text-white py-2 rounded text-xs font-bold">2023</button>
+                            <button onclick="setYear(2024)" class="year-btn flex-1 bg-gray-800 text-gray-400 py-2 rounded text-xs font-bold">2024</button>
+                            <button onclick="setYear(2025)" class="year-btn flex-1 bg-gray-800 text-gray-400 py-2 rounded text-xs font-bold">2025</button>
+                        </div>
+                        <input type="hidden" id="sim-year" value="2023">
+                    </div>
+
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-gray-500 block mb-2">Grand Prix Location</label>
+                        <input type="text" id="sim-race" value="Bahrain" class="w-full bg-[#1A1A24] border border-gray-700 rounded p-3 text-white font-bold uppercase text-sm focus:border-[#FF1801] outline-none">
+                    </div>
+
+                    <div>
+                        <div class="flex justify-between text-[10px] uppercase font-bold text-gray-500 mb-2"><span>Simulation Lap</span><span id="sim-lap-val" class="text-white">Lap 50</span></div>
+                        <input type="range" id="sim-lap" min="1" max="70" value="50" class="w-full accent-[#FF1801] h-1 bg-gray-700 rounded-lg appearance-none" oninput="document.getElementById('sim-lap-val').innerText='Lap '+this.value">
+                    </div>
+
+                    <div class="bg-blue-900/10 border border-blue-500/20 p-4 rounded-lg">
+                        <label class="text-[10px] uppercase font-bold text-blue-400 block mb-3">Chaos Mode (What-If)</label>
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs text-gray-300 font-bold">Force Heavy Rain</span>
+                            <input type="checkbox" id="sim-rain" class="w-4 h-4 accent-blue-500">
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-300 font-bold">Air Temp Override</span>
+                            <input type="number" id="sim-temp" placeholder="Actual" class="w-16 bg-[#0B0C10] border border-blue-500/30 rounded px-2 py-1 text-xs text-white text-right outline-none focus:border-blue-500">
+                        </div>
+                    </div>
+
+                    <button onclick="runGridSimulation()" id="btn-sim" class="w-full bg-white hover:bg-gray-200 text-black font-bold py-4 rounded shadow-lg transition transform active:scale-95 uppercase text-sm tracking-widest">
+                        Initiate Simulation
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-8 flex flex-col gap-6" id="viz-container">
+            
+            <div class="glass-panel flex flex-col items-center justify-center h-[600px] text-center p-8 relative overflow-hidden group">
+                <div class="absolute inset-0 bg-[url('https://media.formula1.com/image/upload/f_auto/q_auto/v1677244985/fom-website/2023/Misc/2023-Bahrain-Test-Saturday.jpg')] bg-cover bg-center opacity-10 group-hover:opacity-20 transition duration-1000"></div>
+                <div class="z-10">
+                    <div class="text-6xl mb-4">🏎️</div>
+                    <h2 class="text-3xl font-bold text-white brand-font mb-2">RACE INTELLIGENCE CENTER</h2>
+                    <p class="text-gray-500 max-w-md mx-auto mb-8">Select a season and race on the left to initialize the Full Grid Neural Simulation.</p>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script type="module">
+        import { Client } from "https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js";
+
+        // --- CONFIGURATION ---
+        // REPLACE THIS with your specific Space ID
+        const SPACE_ID = "Sajiiidddd/F1-Neural-Strategist"; 
+
+        // --- TAB SWITCHING ---
+        window.setMode = function(mode) {
+            if(mode === 'manual') {
+                document.getElementById('mode-manual').classList.remove('hidden');
+                document.getElementById('mode-grid').classList.add('hidden');
+                document.getElementById('btn-mode-manual').className = "flex-1 py-3 text-xs font-bold text-white border-b-2 border-[#FF1801] uppercase tracking-wider";
+                document.getElementById('btn-mode-grid').className = "flex-1 py-3 text-xs font-bold text-gray-500 hover:text-white transition uppercase tracking-wider";
+            } else {
+                document.getElementById('mode-manual').classList.add('hidden');
+                document.getElementById('mode-grid').classList.remove('hidden');
+                document.getElementById('btn-mode-grid').className = "flex-1 py-3 text-xs font-bold text-white border-b-2 border-[#FF1801] uppercase tracking-wider";
+                document.getElementById('btn-mode-manual').className = "flex-1 py-3 text-xs font-bold text-gray-500 hover:text-white transition uppercase tracking-wider";
+            }
+        }
+
+        window.setYear = function(year) {
+            document.getElementById('sim-year').value = year;
+            document.querySelectorAll('.year-btn').forEach(b => {
+                b.classList.remove('bg-[#FF1801]', 'text-white');
+                b.classList.add('bg-gray-800', 'text-gray-400');
+                if(b.innerText == year) {
+                    b.classList.remove('bg-gray-800', 'text-gray-400');
+                    b.classList.add('bg-[#FF1801]', 'text-white');
+                }
+            });
+        }
+
+        // --- MAIN SIMULATION LOGIC ---
+        window.runGridSimulation = async function() {
+            const btn = document.getElementById('btn-sim');
+            const viz = document.getElementById('viz-container');
+            const originalText = btn.innerText;
+
+            // 1. Loading State
+            btn.innerText = "PROCESSING TELEMETRY...";
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            viz.innerHTML = `
+                <div class="glass-panel h-[600px] flex flex-col items-center justify-center">
+                    <div class="w-16 h-16 border-4 border-[#FF1801] border-t-transparent rounded-full animate-spin mb-6"></div>
+                    <h3 class="text-xl font-bold text-white brand-font animate-pulse">ANALYZING GRID PHYSICS</h3>
+                    <p class="text-xs text-gray-500 mt-2">Fetching Session Data • Calculating Vectors • Running Inference</p>
+                </div>
+            `;
+
+            try {
+                // 2. Gather Inputs
+                const year = parseFloat(document.getElementById('sim-year').value);
+                const race = document.getElementById('sim-race').value;
+                const lap = parseFloat(document.getElementById('sim-lap').value);
+                const rain = document.getElementById('sim-rain').checked;
+                const temp = parseFloat(document.getElementById('sim-temp').value) || 0;
+
+                // 3. Call API
+                const client = await Client.connect(SPACE_ID);
+                const result = await client.predict("/simulate_grid", [year, race, lap, rain, temp]);
+                const data = result.data[0];
+
+                if(data.error) {
+                    throw new Error(data.error);
+                }
+
+                // 4. Render Results
+                renderLeaderboard(data, year, race, lap);
+
+            } catch (error) {
+                console.error(error);
+                viz.innerHTML = `
+                    <div class="glass-panel h-[600px] flex flex-col items-center justify-center border-l-4 border-red-500">
+                        <div class="text-4xl mb-4">⚠️</div>
+                        <h3 class="text-xl font-bold text-white">SIMULATION ERROR</h3>
+                        <p class="text-gray-400 mt-2 max-w-md text-center">${error.message}</p>
+                        <p class="text-xs text-gray-600 mt-4">Note: First load of a race takes ~60s. Check backend logs.</p>
+                    </div>
+                `;
+            }
+
+            // Reset Button
+            btn.innerText = originalText;
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+
+        function renderLeaderboard(data, year, race, lap) {
+            const viz = document.getElementById('viz-container');
+            
+            // Generate Rows
+            let rows = data.map((row, i) => {
+                const delta = row.Delta;
+                const deltaClass = delta > 0 ? 'text-green-500' : (delta < 0 ? 'text-red-500' : 'text-gray-600');
+                const deltaIcon = delta > 0 ? '▲' : (delta < 0 ? '▼' : '-');
+                
+                return `
+                <tr class="hover:bg-white/5 transition border-b border-gray-800/50">
+                    <td class="px-4 py-3 font-bold text-white text-lg w-16">P${i+1}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-1 h-8 ${getTeamColor(row.Team)} rounded-full"></div>
+                            <div>
+                                <div class="font-bold text-white text-sm">${row.DriverName || 'Driver ' + row.Driver}</div>
+                                <div class="text-[10px] text-gray-500 uppercase">${row.Team}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="text-xs text-gray-400 font-bold uppercase">Actual</div>
+                        <div class="text-white font-mono">P${row.CurrentPos}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="text-xs text-gray-400 font-bold uppercase">Delta</div>
+                        <div class="font-mono font-bold ${deltaClass}">${deltaIcon} ${Math.abs(delta)}</div>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+
+            // Render Table
+            viz.innerHTML = `
+                <div class="glass-panel p-0 overflow-hidden flex flex-col h-[700px]">
+                    <div class="p-6 border-b border-gray-800 bg-black/20 flex justify-between items-center">
+                        <div>
+                            <h3 class="text-lg font-bold text-white uppercase brand-font">${year} ${race} GP</h3>
+                            <p class="text-xs text-gray-500 font-bold uppercase tracking-wider">Simulation Report • Lap ${lap}</p>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] text-gray-500 uppercase">Track Cond.</div>
+                            <div class="text-xs font-bold text-white">${document.getElementById('sim-rain').checked ? 'WET (Heavy Rain)' : 'DRY'}</div>
+                        </div>
+                    </div>
+                    
+                    <div class="overflow-y-auto flex-grow">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="sticky top-0 bg-[#0B0C10] z-10 shadow-lg">
+                                <tr>
+                                    <th class="px-4 py-3 text-[10px] text-gray-500 uppercase font-bold tracking-wider">Pred</th>
+                                    <th class="px-4 py-3 text-[10px] text-gray-500 uppercase font-bold tracking-wider">Driver Profile</th>
+                                    <th class="px-4 py-3 text-right text-[10px] text-gray-500 uppercase font-bold tracking-wider">Real Pos</th>
+                                    <th class="px-4 py-3 text-right text-[10px] text-gray-500 uppercase font-bold tracking-wider">AI Delta</th>
+                                </tr>
+                            </thead>
+                            <tbody>${rows}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getTeamColor(teamName) {
+            const map = {
+                'Red Bull': 'bg-blue-600',
+                'Mercedes': 'bg-teal-400',
+                'Ferrari': 'bg-red-600',
+                'McLaren': 'bg-orange-500',
+                'Aston Martin': 'bg-green-600',
+                'Alpine': 'bg-pink-500',
+                'Williams': 'bg-blue-400',
+                'Haas': 'bg-white',
+                'Kick Sauber': 'bg-green-400',
+                'RB': 'bg-blue-300'
+            };
+            // Simple fuzzy match or default
+            for(let key in map) {
+                if(teamName && teamName.includes(key)) return map[key];
+            }
+            return 'bg-gray-500';
+        }
+
+        // --- SINGLE DRIVER LOGIC (Manual Mode) ---
+        window.updateDriverAsset = function() {
+            // Logic to update images if needed
+        }
+    </script>
+</body>
+</html>
