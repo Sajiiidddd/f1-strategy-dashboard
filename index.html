@@ -3,184 +3,313 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>F1 Strategy Research Engine</title>
+    <title>F1 Strategy Research Engine // V3</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script type="module" src="https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Titillium+Web:wght@300;400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Titillium+Web:wght@300;400;600;700&display=swap" rel="stylesheet">
     
     <style>
-        :root { --f1-red: #FF1801; --glass: rgba(255, 255, 255, 0.05); }
-        body { background-color: #0B0C10; color: #E5E7EB; font-family: 'Titillium Web', sans-serif; }
+        :root { 
+            --f1-red: #FF1801; 
+            --f1-dark: #15151E;
+            --glass: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --neon-blue: #38b6ff;
+        }
+        
+        body { 
+            background-color: #0B0C10; 
+            background-image: radial-gradient(circle at 50% 0%, #1a1a24 0%, #0B0C10 70%);
+            color: #E5E7EB; 
+            font-family: 'Titillium Web', sans-serif; 
+        }
+        
         h1, h2, h3, .brand-font { font-family: 'Orbitron', sans-serif; }
         
-        .glass-panel { background: var(--glass); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; }
-        .slide-panel { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        /* premium glass effect */
+        .glass-panel { 
+            background: var(--glass); 
+            backdrop-filter: blur(16px); 
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border); 
+            border-radius: 16px; 
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+        
+        .slide-panel { transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
         
         /* Custom Inputs */
-        .f1-input { background: #1A1A24; border: 1px solid #374151; color: white; transition: all 0.2s; }
-        .f1-input:focus { border-color: var(--f1-red); outline: none; box-shadow: 0 0 0 2px rgba(255, 24, 1, 0.2); }
+        .f1-input { 
+            background: rgba(0,0,0,0.4); 
+            border: 1px solid #374151; 
+            color: white; 
+            transition: all 0.3s ease; 
+        }
+        .f1-input:focus { 
+            border-color: var(--f1-red); 
+            outline: none; 
+            box-shadow: 0 0 0 1px var(--f1-red), 0 0 20px rgba(255, 24, 1, 0.1); 
+            background: rgba(0,0,0,0.6);
+        }
+        
+        /* Range Slider */
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb { 
+            -webkit-appearance: none; 
+            height: 18px; width: 18px; 
+            border-radius: 50%; 
+            background: var(--f1-red); 
+            margin-top: -7px; 
+            cursor: pointer; 
+            box-shadow: 0 0 10px rgba(255, 24, 1, 0.5);
+            transition: transform 0.1s;
+        }
+        input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+        input[type=range]::-webkit-slider-runnable-track { 
+            width: 100%; height: 4px; 
+            cursor: pointer; 
+            background: linear-gradient(to right, #374151, #1a1a24); 
+            border-radius: 2px; 
+        }
         
         /* Scrollbar */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: #0B0C10; }
         ::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--f1-red); }
 
-        /* Driver Headshots */
-        .driver-mask { -webkit-mask-image: linear-gradient(to bottom, black 80%, transparent 100%); mask-image: linear-gradient(to bottom, black 80%, transparent 100%); }
-        .podium-glow-1 { box-shadow: 0 0 40px rgba(255, 215, 0, 0.2); border: 1px solid rgba(255, 215, 0, 0.3); } /* Gold */
-        .podium-glow-2 { box-shadow: 0 0 30px rgba(192, 192, 192, 0.1); border: 1px solid rgba(192, 192, 192, 0.3); } /* Silver */
-        .podium-glow-3 { box-shadow: 0 0 30px rgba(205, 127, 50, 0.1); border: 1px solid rgba(205, 127, 50, 0.3); } /* Bronze */
+        /* Animations */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-row { animation: fadeSlideUp 0.4s ease-out forwards; opacity: 0; }
+        
+        /* Driver Visuals */
+        .driver-mask { 
+            mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%);
+            transition: transform 0.3s ease;
+        }
+        .group:hover .driver-mask { transform: scale(1.05) translateY(-2px); }
+        
+        /* Status Glows */
+        .glow-gold { box-shadow: 0 0 25px rgba(255, 215, 0, 0.15); border-left: 3px solid #FFD700; background: linear-gradient(90deg, rgba(255,215,0,0.05) 0%, transparent 100%); }
+        .glow-silver { box-shadow: 0 0 20px rgba(192, 192, 192, 0.1); border-left: 3px solid #C0C0C0; }
+        .glow-bronze { box-shadow: 0 0 20px rgba(205, 127, 50, 0.1); border-left: 3px solid #CD7F32; }
     </style>
 </head>
-<body class="flex flex-col min-h-screen overflow-hidden">
+<body class="flex flex-col min-h-screen overflow-hidden selection:bg-red-900 selection:text-white">
 
-    <nav class="fixed top-0 w-full h-16 border-b border-white/10 bg-[#0B0C10]/95 backdrop-blur-md z-40 px-6 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-            <span class="text-3xl">🏎️</span>
+    <nav class="fixed top-0 w-full h-16 border-b border-white/10 bg-[#0B0C10]/90 backdrop-blur-xl z-40 px-6 flex items-center justify-between">
+        <div class="flex items-center gap-4">
+            <div class="text-3xl filter drop-shadow-lg">🏎️</div>
             <div>
-                <h1 class="text-lg font-black tracking-widest text-white">STRATEGY<span class="text-[#FF1801]">RESEARCH</span></h1>
-                <p class="text-[9px] text-gray-500 uppercase tracking-[0.3em] font-bold">Neural Physics Engine</p>
+                <h1 class="text-xl font-black tracking-widest text-white italic">STRATEGY<span class="text-[#FF1801]">RESEARCH</span></h1>
+                <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+                    <p class="text-[9px] text-gray-400 uppercase tracking-[0.3em] font-bold">Neural Physics Engine V2.1</p>
+                </div>
             </div>
         </div>
-        <div class="hidden md:block">
-            <span class="text-xs font-mono text-gray-500">API Status: <span class="text-green-500 font-bold">● Live</span></span>
+        <div class="hidden md:flex items-center gap-6">
+            <div class="text-right">
+                <p class="text-[9px] text-gray-500 uppercase font-bold">System Status</p>
+                <p class="text-xs text-green-400 font-mono font-bold">ONLINE ●</p>
+            </div>
         </div>
     </nav>
 
-    <main class="flex-grow pt-20 pb-4 px-4 md:px-6 h-screen grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-hidden">
+    <main class="flex-grow pt-24 pb-6 px-4 md:px-8 h-screen grid grid-cols-1 lg:grid-cols-12 gap-6 overflow-hidden">
         
-        <div class="lg:col-span-4 flex flex-col gap-4 overflow-y-auto pb-20">
-            <div class="glass-panel p-5 space-y-4">
-                <div class="flex items-center justify-between">
-                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest">Race Setup</h3>
-                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></span>
+        <div class="lg:col-span-4 flex flex-col gap-5 overflow-y-auto pb-20 pr-1 custom-scroll">
+            
+            <div class="glass-panel p-6 space-y-5">
+                <div class="flex items-center justify-between border-b border-white/5 pb-3">
+                    <h3 class="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
+                        <svg class="w-4 h-4 text-[#FF1801]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                        Race Configuration
+                    </h3>
                 </div>
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="text-[10px] uppercase font-bold text-gray-500 mb-1 block">Season</label>
-                        <input type="number" id="inp-year" value="2024" class="f1-input w-full p-2 rounded text-sm font-bold">
+                
+                <div class="grid grid-cols-3 gap-3">
+                    <div class="col-span-1">
+                        <label class="text-[9px] uppercase font-bold text-gray-500 mb-1.5 block">Season</label>
+                        <input type="number" id="inp-year" value="2024" class="f1-input w-full p-2.5 rounded-lg text-sm font-bold text-center">
                     </div>
-                    <div>
-                        <label class="text-[10px] uppercase font-bold text-gray-500 mb-1 block">Circuit</label>
-                        <input list="circuits" id="inp-race" placeholder="Select..." class="f1-input w-full p-2 rounded text-sm font-bold placeholder-gray-600">
+                    <div class="col-span-2">
+                        <label class="text-[9px] uppercase font-bold text-gray-500 mb-1.5 block">Grand Prix</label>
+                        <input list="circuits" id="inp-race" placeholder="Select Circuit..." class="f1-input w-full p-2.5 rounded-lg text-sm font-bold">
                         <datalist id="circuits">
                             <option value="Bahrain"><option value="Saudi Arabia"><option value="Australia"><option value="Japan"><option value="China"><option value="Miami"><option value="Monaco"><option value="Canada"><option value="Spain"><option value="Austria"><option value="Great Britain"><option value="Hungary"><option value="Belgium"><option value="Netherlands"><option value="Italy"><option value="Singapore"><option value="USA"><option value="Mexico"><option value="Brazil"><option value="Las Vegas"><option value="Abu Dhabi">
                         </datalist>
                     </div>
                 </div>
-                <button onclick="loadRaceData()" id="btn-load" class="w-full bg-gray-800 hover:bg-gray-700 text-white font-bold py-3 rounded transition text-xs uppercase border border-gray-600">📂 Load Race Data</button>
+                
+                <button onclick="loadRaceData()" id="btn-load" class="group w-full bg-[#1A1A24] hover:bg-[#252530] text-white border border-gray-700 hover:border-gray-500 font-bold py-3.5 rounded-lg transition-all text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+                    <span>📂</span> Load Telemetry
+                </button>
             </div>
 
-            <div class="glass-panel p-5 space-y-5 relative">
-                <div id="sim-overlay" class="absolute inset-0 bg-[#0B0C10]/90 z-20 flex items-center justify-center backdrop-blur-sm rounded-xl">
-                    <span class="text-xs font-bold text-gray-400 uppercase tracking-widest border border-gray-700 px-3 py-1 rounded">Load Race First</span>
+            <div class="glass-panel p-6 space-y-6 relative overflow-hidden">
+                <div id="sim-overlay" class="absolute inset-0 bg-[#0B0C10]/80 z-20 flex flex-col items-center justify-center backdrop-blur-sm transition-opacity duration-500">
+                    <div class="text-4xl mb-2 opacity-50">🔒</div>
+                    <span class="text-[10px] font-bold text-gray-400 uppercase tracking-widest border border-gray-700 px-3 py-1 rounded-full">Telemetry Required</span>
                 </div>
 
                 <div>
-                    <div class="flex justify-between text-[10px] uppercase font-bold text-gray-500 mb-2">
-                        <span>Analysis Lap</span><span id="lap-val" class="text-[#FF1801]">Lap 10</span>
+                    <div class="flex justify-between items-end mb-3">
+                        <span class="text-[10px] uppercase font-bold text-gray-500">Analysis Point</span>
+                        <span id="lap-val" class="text-xl font-bold text-[#FF1801] font-mono">Lap 10</span>
                     </div>
-                    <input type="range" id="inp-lap" min="1" max="70" value="10" class="w-full accent-[#FF1801]" oninput="updateLapDisplay(this.value)">
-                    <div class="flex justify-between text-[9px] text-gray-600 mt-1 font-mono">
-                        <span>Start</span>
-                        <span id="max-laps-display">Max Laps</span>
-                    </div>
-                </div>
-
-                <div class="bg-blue-500/5 border border-blue-500/20 p-3 rounded-lg space-y-3">
-                    <label class="text-[10px] uppercase font-bold text-blue-400 block">Global Chaos</label>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs text-gray-300">Force Rain</span>
-                        <input type="checkbox" id="inp-rain" class="accent-blue-500 w-4 h-4">
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs text-gray-300">Air Temp</span>
-                        <input type="number" id="inp-temp" placeholder="Actual" class="w-16 bg-black/50 border border-blue-500/30 rounded px-2 py-1 text-xs text-right outline-none text-white">
+                    <input type="range" id="inp-lap" min="1" max="70" value="10" class="w-full mb-1" oninput="updateLapDisplay(this.value)">
+                    <div class="flex justify-between text-[9px] text-gray-600 font-mono uppercase">
+                        <span>Race Start</span>
+                        <span id="max-laps-display">End</span>
                     </div>
                 </div>
 
-                <button onclick="runSimulation()" id="btn-sim" class="w-full bg-[#FF1801] hover:bg-red-600 text-white font-bold py-4 rounded shadow-lg shadow-red-900/20 transition uppercase text-sm tracking-widest">Run Simulation</button>
+                <div class="bg-gradient-to-br from-blue-500/5 to-purple-500/5 border border-white/5 p-4 rounded-xl space-y-4">
+                    <label class="text-[9px] uppercase font-bold text-blue-400 block tracking-widest">Global Variables</label>
+                    
+                    <div class="flex items-center justify-between group">
+                        <span class="text-xs text-gray-300 font-medium group-hover:text-white transition">🌧️ Force Rain</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="inp-rain" class="sr-only peer">
+                            <div class="w-9 h-5 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs text-gray-300 font-medium">🌡️ Air Temp</span>
+                        <div class="flex items-center">
+                            <input type="number" id="inp-temp" placeholder="Real" class="w-16 bg-black/40 border border-white/10 rounded px-2 py-1 text-xs text-right outline-none focus:border-blue-500 transition text-white font-mono">
+                            <span class="text-[10px] text-gray-500 ml-1">°C</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="runSimulation()" id="btn-sim" class="relative w-full bg-[#FF1801] hover:bg-[#ff331f] text-white font-black py-4 rounded-lg shadow-lg shadow-red-900/20 transition-all transform active:scale-[0.98] uppercase text-sm tracking-widest overflow-hidden group">
+                    <span class="relative z-10 flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Run Prediction Model
+                    </span>
+                    <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700"></div>
+                </button>
             </div>
         </div>
 
         <div class="lg:col-span-8 flex flex-col h-full overflow-hidden relative">
             <div class="glass-panel flex-grow overflow-hidden flex flex-col" id="viz-container">
-                <div class="p-4 border-b border-white/10 bg-black/20 flex justify-between items-center">
+                <div class="px-6 py-5 border-b border-white/5 bg-black/20 flex justify-between items-center backdrop-blur-md sticky top-0 z-20">
                     <div>
-                        <h2 class="text-lg font-bold text-white brand-font" id="res-title">WAITING FOR INPUT</h2>
-                        <p class="text-[10px] text-gray-500 font-mono mt-0.5" id="res-subtitle">Ready for simulation</p>
+                        <h2 class="text-xl font-bold text-white brand-font tracking-wide" id="res-title">AWAITING INPUT</h2>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-gray-600" id="status-dot"></span>
+                            <p class="text-[10px] text-gray-500 font-mono uppercase" id="res-subtitle">Ready for simulation</p>
+                        </div>
                     </div>
-                    <div class="text-right hidden md:block">
-                        <div class="text-[9px] text-gray-500 uppercase">Model</div>
-                        <div class="text-[10px] font-bold text-gray-300">Transformer v2.1</div>
+                    <div class="text-right hidden md:block opacity-50">
+                        <div class="text-[9px] text-gray-500 uppercase tracking-widest">Transformer Model</div>
+                        <div class="text-[10px] font-bold text-gray-300 font-mono">v2.1.0-build</div>
                     </div>
                 </div>
 
-                <div class="overflow-y-auto flex-grow p-0 relative" id="table-scroll">
-                     <div class="absolute inset-0 flex flex-col items-center justify-center text-gray-600 pointer-events-none">
-                        <div class="text-5xl opacity-20 mb-2">🏎️</div>
-                        <p class="text-xs font-bold uppercase tracking-widest opacity-50">Select parameters to begin</p>
+                <div class="overflow-y-auto flex-grow p-0 relative custom-scroll" id="table-scroll">
+                     <div class="absolute inset-0 flex flex-col items-center justify-center text-gray-600 pointer-events-none select-none">
+                        <div class="text-6xl opacity-10 mb-4 grayscale">🏁</div>
+                        <p class="text-xs font-bold uppercase tracking-[0.2em] opacity-40">Select parameters to begin</p>
                     </div>
                 </div>
             </div>
         </div>
     </main>
 
-    <div id="deep-dive-panel" class="fixed inset-y-0 right-0 w-full md:w-[400px] bg-[#0F1014] border-l border-gray-800 shadow-2xl z-50 transform translate-x-full slide-panel flex flex-col">
-        <div class="h-16 flex items-center justify-between px-6 border-b border-gray-800 bg-[#0B0C10]">
+    <div id="deep-dive-panel" class="fixed inset-y-0 right-0 w-full md:w-[420px] bg-[#0F1014]/95 backdrop-blur-xl border-l border-gray-800 shadow-2xl z-50 transform translate-x-full slide-panel flex flex-col">
+        <div class="h-16 flex items-center justify-between px-6 border-b border-white/10 bg-[#0B0C10]">
             <div>
-                <h3 class="text-sm font-bold text-white brand-font uppercase">Strategy Engineer</h3>
+                <h3 class="text-sm font-bold text-white brand-font uppercase tracking-wide">Strategy Engineer</h3>
                 <p class="text-[9px] text-gray-500 uppercase tracking-widest">Driver Physics Console</p>
             </div>
-            <button onclick="closeDeepDive()" class="text-gray-500 hover:text-white transition text-2xl">&times;</button>
+            <button onclick="closeDeepDive()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-gray-400 hover:text-white transition">&times;</button>
         </div>
 
-        <div class="flex-grow overflow-y-auto p-6 space-y-6">
+        <div class="flex-grow overflow-y-auto p-6 space-y-6 custom-scroll">
             
-            <div class="flex items-center gap-4 bg-gray-900/50 p-4 rounded-lg border border-gray-800 relative overflow-hidden">
-                <div class="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center overflow-hidden border border-gray-700">
-                    <img id="dd-img" src="" class="w-full h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
+            <div class="relative bg-gradient-to-b from-gray-800/50 to-gray-900/50 p-1 rounded-xl border border-white/5 overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#FF1801] to-transparent opacity-50"></div>
+                <div class="flex items-center gap-5 p-4 relative z-10">
+                    <div class="w-20 h-20 rounded-full bg-gray-800 flex items-center justify-center overflow-hidden border-2 border-white/10 shadow-xl">
+                        <img id="dd-img" src="" class="w-full h-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
+                    </div>
+                    <div>
+                        <h2 class="text-2xl font-bold text-white leading-none brand-font" id="dd-name">--</h2>
+                        <p class="text-xs text-gray-400 uppercase mt-1 tracking-wider" id="dd-team">--</p>
+                        <div class="mt-2 inline-block bg-[#FF1801]/10 border border-[#FF1801]/20 rounded px-2 py-0.5">
+                            <span class="text-[10px] text-[#FF1801] font-bold">LIVE TELEMETRY</span>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <h2 class="text-xl font-bold text-white leading-none brand-font" id="dd-name">--</h2>
-                    <p class="text-xs text-gray-500 uppercase mt-1" id="dd-team">--</p>
-                </div>
+                <div class="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] pointer-events-none"></div>
             </div>
 
-            <div id="dd-loading" class="hidden py-10 text-center">
-                <div class="w-8 h-8 border-2 border-[#FF1801] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
-                <p class="text-xs text-gray-500">Fetching Telemetry...</p>
+            <div id="dd-loading" class="hidden py-12 text-center">
+                <div class="w-10 h-10 border-4 border-[#FF1801] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+                <p class="text-xs text-gray-500 uppercase tracking-widest animate-pulse">Establishing Link...</p>
             </div>
             
-            <div id="dd-error" class="hidden py-6 text-center bg-red-500/10 border border-red-500/20 rounded p-4">
-                <p class="text-red-400 font-bold text-sm mb-1">Telemetry Error</p>
-                <p id="dd-error-msg" class="text-xs text-gray-400 font-mono">Unable to load driver data.</p>
+            <div id="dd-error" class="hidden py-4 px-4 bg-red-900/20 border border-red-500/30 rounded-lg text-center">
+                <p class="text-red-400 font-bold text-xs uppercase mb-1">Telemetry Error</p>
+                <p id="dd-error-msg" class="text-[10px] text-gray-400 font-mono">Unable to load data.</p>
             </div>
 
             <div id="dd-content" class="space-y-6 hidden">
-                <div class="space-y-3">
-                    <label class="text-[10px] uppercase font-bold text-[#FF1801]">Tyre Strategy</label>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div><span class="text-[10px] text-gray-400 block mb-1">Tyre Age</span><input type="number" id="dd-tyre" class="f1-input w-full p-2 rounded text-xs"></div>
-                        <div><span class="text-[10px] text-gray-400 block mb-1">Stint #</span><input type="number" id="dd-stint" class="f1-input w-full p-2 rounded text-xs"></div>
+                <div class="space-y-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-1 h-4 bg-[#FF1801] rounded-full"></span>
+                        <label class="text-xs uppercase font-bold text-gray-300">Tyre & Pace</label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white/5 p-3 rounded-lg border border-white/5 hover:border-white/10 transition">
+                            <span class="text-[9px] text-gray-500 uppercase block mb-1">Tyre Age (Laps)</span>
+                            <input type="number" id="dd-tyre" class="bg-transparent text-white font-mono font-bold text-sm w-full outline-none border-b border-gray-700 focus:border-[#FF1801] transition p-1">
+                        </div>
+                        <div class="bg-white/5 p-3 rounded-lg border border-white/5 hover:border-white/10 transition">
+                            <span class="text-[9px] text-gray-500 uppercase block mb-1">Stint No.</span>
+                            <input type="number" id="dd-stint" class="bg-transparent text-white font-mono font-bold text-sm w-full outline-none border-b border-gray-700 focus:border-[#FF1801] transition p-1">
+                        </div>
                     </div>
                 </div>
 
-                <div class="space-y-3">
-                    <label class="text-[10px] uppercase font-bold text-blue-400">Environment</label>
-                    <div class="grid grid-cols-2 gap-4">
-                        <div><span class="text-[10px] text-gray-400 block mb-1">Track (°C)</span><input type="number" id="dd-track" class="f1-input w-full p-2 rounded text-xs"></div>
-                        <div><span class="text-[10px] text-gray-400 block mb-1">Wind (m/s)</span><input type="number" id="dd-wind" class="f1-input w-full p-2 rounded text-xs"></div>
+                <div class="space-y-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-1 h-4 bg-blue-500 rounded-full"></span>
+                        <label class="text-xs uppercase font-bold text-gray-300">Environment</label>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-white/5 p-3 rounded-lg border border-white/5 hover:border-white/10 transition">
+                            <span class="text-[9px] text-gray-500 uppercase block mb-1">Track Temp (°C)</span>
+                            <input type="number" id="dd-track" class="bg-transparent text-white font-mono font-bold text-sm w-full outline-none border-b border-gray-700 focus:border-blue-500 transition p-1">
+                        </div>
+                        <div class="bg-white/5 p-3 rounded-lg border border-white/5 hover:border-white/10 transition">
+                            <span class="text-[9px] text-gray-500 uppercase block mb-1">Wind (m/s)</span>
+                            <input type="number" id="dd-wind" class="bg-transparent text-white font-mono font-bold text-sm w-full outline-none border-b border-gray-700 focus:border-blue-500 transition p-1">
+                        </div>
                     </div>
                 </div>
 
                 <input type="hidden" id="dd-lap"><input type="hidden" id="dd-pos"><input type="hidden" id="dd-gap"><input type="hidden" id="dd-air"><input type="hidden" id="dd-speed"><input type="hidden" id="dd-time">
 
-                <button onclick="predictDeepDive()" class="w-full bg-[#FF1801] hover:bg-red-600 text-white font-bold py-3 rounded uppercase text-xs tracking-widest mt-4">Run Scenario</button>
+                <button onclick="predictDeepDive()" class="w-full bg-white text-black hover:bg-gray-200 font-bold py-4 rounded-lg shadow-lg transition-all transform active:scale-[0.98] uppercase text-xs tracking-widest mt-6">
+                    Calculate Scenario
+                </button>
 
-                <div class="bg-black/40 border border-gray-800 p-4 rounded text-center">
-                    <div class="text-[10px] text-gray-500 uppercase tracking-widest mb-1">Projected Finish</div>
-                    <div class="text-3xl font-bold text-white brand-font" id="dd-result">--</div>
+                <div class="bg-black/60 border border-gray-800 p-6 rounded-xl text-center relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="text-[9px] text-gray-500 uppercase tracking-[0.2em] mb-2">Projected Finish</div>
+                        <div class="text-4xl font-black text-white brand-font" id="dd-result">--</div>
+                    </div>
+                    <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-24 h-24 bg-white/5 blur-2xl rounded-full"></div>
                 </div>
             </div>
         </div>
@@ -191,6 +320,7 @@
         
         const SPACE_ID = "Susjid/F1-Neural-Strategist-API"; 
 
+        // --- COMPLETE 2024 GRID MAPPING ---
         const DRIVER_IMGS = {
             "1": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png.transform/2col/image.png",
             "11": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png.transform/2col/image.png",
@@ -201,9 +331,22 @@
             "4": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANNOR01_Lando_Norris/lannor01.png.transform/2col/image.png",
             "81": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/O/OSCPIA01_Oscar_Piastri/oscpia01.png.transform/2col/image.png",
             "14": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/F/FERALO01_Fernando_Alonso/feralo01.png.transform/2col/image.png",
-            "10": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png.transform/2col/image.png"
+            "18": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LANSTR01_Lance_Stroll/lanstr01.png.transform/2col/image.png",
+            "10": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png.transform/2col/image.png",
+            "31": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/E/ESTOCO01_Esteban_Ocon/estoco01.png.transform/2col/image.png",
+            "23": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/A/ALEALB01_Alexander_Albon/alealb01.png.transform/2col/image.png",
+            "2": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LOGSAR01_Logan_Sargeant/logsar01.png.transform/2col/image.png",
+            "43": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/F/FRACOL01_Franco_Colapinto/fracol01.png.transform/2col/image.png",
+            "22": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/Y/YUKTSU01_Yuki_Tsunoda/yuktsu01.png.transform/2col/image.png",
+            "3": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/D/DANRIC01_Daniel_Ricciardo/danric01.png.transform/2col/image.png",
+            "30": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/L/LIALAW01_Liam_Lawson/lialaw01.png.transform/2col/image.png",
+            "77": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/V/VALBOT01_Valtteri_Bottas/valbot01.png.transform/2col/image.png",
+            "24": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/G/GUAZHO01_Zhou_Guanyu/guazho01.png.transform/2col/image.png",
+            "27": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/N/NICHUL01_Nico_Hulkenberg/nichul01.png.transform/2col/image.png",
+            "20": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/K/KEVMAG01_Kevin_Magnussen/kevmag01.png.transform/2col/image.png"
         };
 
+        // --- LOAD RACE ---
         window.loadRaceData = async function() {
             const year = document.getElementById('inp-year').value;
             const race = document.getElementById('inp-race').value;
@@ -211,61 +354,43 @@
             
             if(!race) { alert("Please enter a circuit name."); return; }
 
-            btn.innerText = "Downloading...";
+            btn.innerHTML = `<div class="w-4 h-4 border-2 border-white/50 border-t-transparent rounded-full animate-spin"></div> Loading...`;
             btn.disabled = true;
             btn.classList.add('opacity-75');
 
             try {
                 const client = await Client.connect(SPACE_ID);
-                
-                // 1. Unhide Overlay
-                document.getElementById('sim-overlay').classList.add('hidden');
+                document.getElementById('sim-overlay').classList.add('opacity-0', 'pointer-events-none');
                 document.getElementById('res-title').innerText = `${year} ${race.toUpperCase()}`;
                 document.getElementById('res-subtitle').innerText = "Telemetry Loaded. Ready.";
+                document.getElementById('status-dot').className = "w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse";
 
-                // 2. Fetch the Max Laps logic from backend (calling load_race_details)
-                // We use the same endpoint as before, but now we listen to the result
-                const result = await client.predict("/load_race_details", [year, race]);
-                
-                // The backend returns a Gradio Update object: { "maximum": 78, "value": 10, ... }
-                // Note: The Gradio Client returns this as `data`.
-                // If it returns a complex object, we might need to parse it.
-                // Assuming your backend returns a gr.update() which translates to JSON.
-                // However, Gradio API returns data array.
-                // Let's rely on the metadata we get. 
-                // Since load_race_details returns a Component Update, the API usually returns the simplified value or config.
-                
-                // Hack: If we can't easily parse the gr.update JSON from JS client, 
-                // we'll just set a safe default or try to read the component state.
-                // But better: Let's assume standard max 70 for now OR
-                // Update: If you look at your app.py, load_race_details returns the component update.
-                // The client.predict might return the new component configuration.
-                
-                // Let's try to extract 'maximum' if possible, otherwise default to 70.
-                // Actually, the simpler way is to just fetch the data and see if we can get lap count.
-                // For this version, let's keep it robust:
-                // We will assume the backend sets it correctly if we were using Gradio UI.
-                // Since we are headless, we can't easily get the 'maximum' property from the return value of `client.predict` 
-                // because `gr.update` is UI-specific.
-                
-                // WORKAROUND: We will trigger a quick simulation of Lap 1. 
-                // The backend ensures data is loaded.
-                // We can't easily get the max laps without a dedicated API endpoint for it.
-                // BUT, we can make it user-editable or just set it high (70 is standard).
-                // Let's set it to 100 to be safe.
-                document.getElementById('inp-lap').max = 100;
-                document.getElementById('max-laps-display').innerText = "Max Laps";
+                const result = await client.predict("/get_race_metadata", [year, race]);
+                const data = result.data[0];
+
+                if (data.max_laps) {
+                    const maxLaps = data.max_laps;
+                    const slider = document.getElementById('inp-lap');
+                    slider.max = maxLaps;
+                    document.getElementById('max-laps-display').innerText = `Max ${maxLaps}`;
+                    if(slider.value > maxLaps) slider.value = Math.floor(maxLaps / 2);
+                }
 
             } catch (error) {
                 console.error(error);
-                alert("Connection Error. Is the space public?");
+                alert("Connection Error.");
             }
-            btn.innerText = "Data Loaded ✓";
-            setTimeout(() => { btn.innerText = "📂 Load Race Data"; btn.disabled = false; btn.classList.remove('opacity-75'); }, 1500);
+            btn.innerHTML = `<span>✓</span> Data Ready`;
+            setTimeout(() => { 
+                btn.innerHTML = `<span>📂</span> Load Telemetry`; 
+                btn.disabled = false; 
+                btn.classList.remove('opacity-75'); 
+            }, 2000);
         }
 
         window.updateLapDisplay = function(val) { document.getElementById('lap-val').innerText = `Lap ${val}`; }
 
+        // --- MAIN SIMULATION ---
         window.runSimulation = async function() {
             const year = parseFloat(document.getElementById('inp-year').value);
             const race = document.getElementById('inp-race').value;
@@ -276,9 +401,10 @@
             const container = document.getElementById('table-scroll');
             const btn = document.getElementById('btn-sim');
 
-            btn.innerText = "Processing...";
+            btn.innerText = "CALCULATING PHYSICS...";
             btn.disabled = true;
-            container.innerHTML = `<div class="flex h-full items-center justify-center"><div class="w-10 h-10 border-4 border-[#FF1801] border-t-transparent rounded-full animate-spin"></div></div>`;
+            btn.classList.add('brightness-75');
+            container.innerHTML = `<div class="flex h-full items-center justify-center flex-col gap-4"><div class="w-12 h-12 border-4 border-[#FF1801] border-t-transparent rounded-full animate-spin"></div><p class="text-xs text-gray-500 animate-pulse">Processing Grid Strategy...</p></div>`;
 
             try {
                 const client = await Client.connect(SPACE_ID);
@@ -287,59 +413,106 @@
                 if(data.error) throw new Error(data.error);
                 renderTable(data);
             } catch (error) {
-                container.innerHTML = `<div class="p-10 text-center text-red-500 font-bold">Error: ${error.message}</div>`;
+                container.innerHTML = `<div class="p-10 text-center text-red-500 font-bold border border-red-500/20 bg-red-500/5 rounded-lg m-6">Error: ${error.message}</div>`;
             }
-            btn.innerText = "Run Simulation";
+            btn.innerHTML = `<span class="relative z-10 flex items-center justify-center gap-2"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>Run Prediction Model</span>`;
             btn.disabled = false;
+            btn.classList.remove('brightness-75');
         }
 
         function renderTable(data) {
             const container = document.getElementById('table-scroll');
             
             const rows = data.map((row, i) => {
-                const perf = row.PredictedPos - row.ActualPos; 
-                let deltaHTML = `<span class="text-gray-600">-</span>`;
-                if(perf > 0.1) deltaHTML = `<span class="text-green-500 font-bold">▲ ${perf.toFixed(2)}</span>`;
-                if(perf < -0.1) deltaHTML = `<span class="text-red-500 font-bold">▼ ${Math.abs(perf).toFixed(2)}</span>`;
-
-                let rowClass = "border-b border-white/5 hover:bg-white/10 cursor-pointer transition group";
-                let imgHTML = "";
+                // LOGIC: Predicted - Actual
+                // Pred 1.2, Actual 1 -> Delta +0.2 (Accurate)
+                // Pred 5.0, Actual 1 -> Delta +4.0 (Overperformed)
+                // Pred 1.0, Actual 5 -> Delta -4.0 (Underperformed)
                 
-                if (i < 3) {
-                    const medalColor = i===0 ? "podium-glow-1" : (i===1 ? "podium-glow-2" : "podium-glow-3");
-                    const imgUrl = DRIVER_IMGS[row.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
-                    imgHTML = `
-                    <div class="absolute -left-2 top-0 bottom-0 w-24 opacity-20 pointer-events-none group-hover:opacity-40 transition mask-image">
-                        <img src="${imgUrl}" class="h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
-                    </div>`;
-                    rowClass += ` ${medalColor} bg-white/5`;
+                const rawDelta = row.PredictedPos - row.ActualPos; 
+                let deltaDisplay = "";
+                let deltaClass = "";
+
+                // THRESHOLD LOGIC
+                if (Math.abs(rawDelta) <= 0.5) {
+                    // Accurate Zone
+                    deltaDisplay = `<span class="text-[#38b6ff] flex items-center gap-1"><span class="text-[10px]">🎯</span> ${Math.abs(rawDelta).toFixed(2)}</span>`;
+                    deltaClass = "border-l-2 border-[#38b6ff]/30 bg-[#38b6ff]/5";
+                } else if (rawDelta > 0.5) {
+                    // Overperformed (Beat Prediction)
+                    deltaDisplay = `<span class="text-green-500 flex items-center gap-1"><span class="text-[8px]">▲</span> ${rawDelta.toFixed(2)}</span>`;
+                    deltaClass = "border-l-2 border-green-500/30 bg-green-500/5";
+                } else {
+                    // Underperformed (Lost to Prediction)
+                    deltaDisplay = `<span class="text-red-500 flex items-center gap-1"><span class="text-[8px]">▼</span> ${Math.abs(rawDelta).toFixed(2)}</span>`;
+                    deltaClass = "border-l-2 border-red-500/30 bg-red-500/5";
                 }
 
+                // Animation Delay
+                const delay = i * 50; 
+
+                // Image Handling
+                const imgUrl = DRIVER_IMGS[row.Driver] || 'https://placehold.co/200x200/222/FFF?text=F1';
+                
+                // Podium Styling
+                let rowSpecial = "border-b border-white/5 hover:bg-white/5";
+                let medalIcon = "";
+                if (i===0) { rowSpecial = "glow-gold bg-gradient-to-r from-[rgba(255,215,0,0.1)] to-transparent"; medalIcon="🥇"; }
+                if (i===1) { rowSpecial = "glow-silver"; medalIcon="🥈"; }
+                if (i===2) { rowSpecial = "glow-bronze"; medalIcon="🥉"; }
+
                 return `
-                <tr onclick="window.fetchDriverDeepDive('${row.Driver}')" class="${rowClass} relative overflow-hidden">
-                    <td class="px-6 py-4 font-mono text-gray-500 text-xs relative z-10">
-                        ${imgHTML}
-                        #${row.Driver}
+                <tr onclick="window.fetchDriverDeepDive('${row.Driver}')" 
+                    class="cursor-pointer transition-all duration-300 group hover:scale-[1.01] hover:shadow-lg animate-row ${rowSpecial}" 
+                    style="animation-delay: ${delay}ms">
+                    
+                    <td class="px-6 py-4 font-mono text-gray-500 text-xs relative">
+                        <div class="flex items-center gap-3">
+                            <span class="w-6 text-center font-bold text-gray-600 group-hover:text-white transition">${medalIcon || (i+1)}</span>
+                            
+                            <div class="w-10 h-10 rounded-full bg-gray-800 overflow-hidden border border-white/10 relative">
+                                <img src="${imgUrl}" class="w-full h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=F1';">
+                            </div>
+                        </div>
                     </td>
-                    <td class="px-6 py-4 relative z-10">
-                        <div class="font-bold text-white text-sm group-hover:text-[#FF1801] transition">${row.DriverName}</div>
-                        <div class="text-[10px] text-gray-500 uppercase">${row.Team}</div>
+                    
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-white text-sm group-hover:text-[#FF1801] transition tracking-wide">${row.DriverName}</div>
+                        <div class="text-[10px] text-gray-500 uppercase tracking-wider">${row.Team}</div>
                     </td>
-                    <td class="px-6 py-4 text-center relative z-10"><span class="bg-[#1A1A24] text-white px-2 py-1 rounded text-xs font-bold">P${row.ActualPos}</span></td>
-                    <td class="px-6 py-4 text-center relative z-10"><span class="bg-[#FF1801]/10 text-[#FF1801] px-2 py-1 rounded text-xs font-bold">P${Math.round(row.PredictedPos)}</span></td>
-                    <td class="px-6 py-4 text-right font-mono text-xs font-bold relative z-10">${deltaHTML}</td>
+                    
+                    <td class="px-6 py-4 text-center">
+                        <span class="bg-[#1A1A24] border border-white/10 text-white px-3 py-1 rounded text-xs font-bold shadow-inner">P${row.ActualPos}</span>
+                    </td>
+                    
+                    <td class="px-6 py-4 text-center">
+                        <span class="bg-[#FF1801]/10 border border-[#FF1801]/30 text-[#FF1801] px-3 py-1 rounded text-xs font-bold">P${Math.round(row.PredictedPos)}</span>
+                    </td>
+                    
+                    <td class="px-6 py-4 text-right font-mono text-xs font-bold">
+                        <div class="inline-block px-3 py-1 rounded ${deltaClass}">
+                            ${deltaDisplay}
+                        </div>
+                    </td>
                 </tr>`;
             }).join('');
             
             container.innerHTML = `
                 <table class="w-full text-left border-collapse">
-                    <thead class="sticky top-0 bg-[#0B0C10] z-10 border-b border-white/10 text-[10px] uppercase font-bold text-gray-500">
-                        <tr><th class="px-6 py-3">#</th><th class="px-6 py-3">Driver</th><th class="px-6 py-3 text-center">Actual</th><th class="px-6 py-3 text-center">AI Pred</th><th class="px-6 py-3 text-right">Delta</th></tr>
+                    <thead class="sticky top-0 bg-[#0B0C10]/95 backdrop-blur z-10 border-b border-white/10 text-[9px] uppercase font-bold text-gray-500 tracking-widest">
+                        <tr>
+                            <th class="px-6 py-4">Rank / Driver</th>
+                            <th class="px-6 py-4">Profile</th>
+                            <th class="px-6 py-4 text-center">Real Result</th>
+                            <th class="px-6 py-4 text-center">AI Predicted</th>
+                            <th class="px-6 py-4 text-right">Strategy Delta</th>
+                        </tr>
                     </thead>
                     <tbody>${rows}</tbody>
                 </table>`;
         }
 
+        // --- DEEP DIVE ---
         window.closeDeepDive = function() {
             document.getElementById('deep-dive-panel').classList.add('translate-x-full');
         }
@@ -366,10 +539,10 @@
                 document.getElementById('dd-name').innerText = data.Name;
                 document.getElementById('dd-team').innerText = data.Team;
                 
-                const imgUrl = DRIVER_IMGS[data.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
+                const imgUrl = DRIVER_IMGS[data.Driver] || 'https://placehold.co/200x200/222/FFF?text=F1';
                 const imgEl = document.getElementById('dd-img');
                 imgEl.src = imgUrl;
-                imgEl.onerror = function() { this.onerror=null; this.src = 'https://placehold.co/200x200/222/FFF?text=Driver'; };
+                imgEl.onerror = function() { this.onerror=null; this.src = 'https://placehold.co/200x200/222/FFF?text=F1'; };
 
                 document.getElementById('dd-tyre').value = data.TyreLife;
                 document.getElementById('dd-stint').value = data.Stint;
@@ -388,7 +561,7 @@
                 document.getElementById('dd-result').innerText = "--";
 
             } catch (error) {
-                console.error("Deep Dive Error Full:", error);
+                console.error(error);
                 document.getElementById('dd-loading').classList.add('hidden');
                 document.getElementById('dd-error').classList.remove('hidden');
                 let msg = error.message;
