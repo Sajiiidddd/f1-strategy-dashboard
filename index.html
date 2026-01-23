@@ -150,7 +150,7 @@
             
             <div id="dd-error" class="hidden py-6 text-center bg-red-500/10 border border-red-500/20 rounded p-4">
                 <p class="text-red-400 font-bold text-sm mb-1">Telemetry Error</p>
-                <p id="dd-error-msg" class="text-xs text-gray-400">Unable to load driver data.</p>
+                <p id="dd-error-msg" class="text-xs text-gray-400 font-mono">Unable to load driver data.</p>
             </div>
 
             <div id="dd-content" class="space-y-6 hidden">
@@ -260,20 +260,17 @@
             const container = document.getElementById('table-scroll');
             
             const rows = data.map((row, i) => {
-                // Correct Logic: Positive = Improved (Predicted higher than Actual)
                 const perf = row.PredictedPos - row.ActualPos; 
                 
                 let deltaHTML = `<span class="text-gray-600">-</span>`;
                 if(perf > 0.1) deltaHTML = `<span class="text-green-500 font-bold">▲ ${perf.toFixed(2)}</span>`;
                 if(perf < -0.1) deltaHTML = `<span class="text-red-500 font-bold">▼ ${Math.abs(perf).toFixed(2)}</span>`;
 
-                // Podium Styling
                 let rowClass = "border-b border-white/5 hover:bg-white/10 cursor-pointer transition group";
                 let imgHTML = "";
                 
                 if (i < 3) {
                     const medalColor = i===0 ? "podium-glow-1" : (i===1 ? "podium-glow-2" : "podium-glow-3");
-                    // Safe Fallback for Podium Images in Table
                     const imgUrl = DRIVER_IMGS[row.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
                     
                     imgHTML = `
@@ -308,7 +305,7 @@
                 </table>`;
         }
 
-        // --- DEEP DIVE LOGIC ---
+        // --- DEEP DIVE LOGIC (Debugged) ---
         window.closeDeepDive = function() {
             document.getElementById('deep-dive-panel').classList.add('translate-x-full');
         }
@@ -323,26 +320,29 @@
             panel.classList.remove('translate-x-full');
             document.getElementById('dd-loading').classList.remove('hidden');
             document.getElementById('dd-content').classList.add('hidden');
-            document.getElementById('dd-error').classList.add('hidden'); // Hide previous errors
+            document.getElementById('dd-error').classList.add('hidden'); 
 
             try {
+                // FORCE STRING to avoid type mismatch
+                const strDriverId = String(driverId);
+                
                 const client = await Client.connect(SPACE_ID);
-                const result = await client.predict("/get_driver_state", [year, race, lap, driverId]);
+                const result = await client.predict("/get_driver_state", [year, race, lap, strDriverId]);
                 const data = result.data[0];
                 
-                // Detailed Error Handling
+                // FIX 3: Detailed Error Unwrapping
                 if(data.error) throw new Error(data.error);
 
                 // Fill UI
                 document.getElementById('dd-name').innerText = data.Name;
                 document.getElementById('dd-team').innerText = data.Team;
                 
-                // Image (Safe Fallback)
+                // Image
                 const imgUrl = DRIVER_IMGS[data.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
                 const imgEl = document.getElementById('dd-img');
                 imgEl.src = imgUrl;
-                // Double safety reset in JS in case HTML attribute fails
-                imgEl.onerror = function() { this.src = 'https://placehold.co/200x200/222/FFF?text=Driver'; };
+                // Double safety reset
+                imgEl.onerror = function() { this.onerror=null; this.src = 'https://placehold.co/200x200/222/FFF?text=Driver'; };
 
                 // Inputs
                 document.getElementById('dd-tyre').value = data.TyreLife;
@@ -363,11 +363,14 @@
                 document.getElementById('dd-result').innerText = "--";
 
             } catch (error) {
-                console.error("Deep Dive Error:", error);
+                console.error("Deep Dive Error Full:", error);
                 document.getElementById('dd-loading').classList.add('hidden');
                 document.getElementById('dd-error').classList.remove('hidden');
-                // Show the specific error message from the backend
-                document.getElementById('dd-error-msg').innerText = error.message;
+                
+                // Try to extract readable message
+                let msg = error.message;
+                if (!msg && typeof error === 'object') msg = JSON.stringify(error);
+                document.getElementById('dd-error-msg').innerText = msg;
             }
         }
 
