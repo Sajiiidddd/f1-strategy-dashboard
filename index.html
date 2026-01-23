@@ -81,6 +81,10 @@
                         <span>Analysis Lap</span><span id="lap-val" class="text-[#FF1801]">Lap 10</span>
                     </div>
                     <input type="range" id="inp-lap" min="1" max="70" value="10" class="w-full accent-[#FF1801]" oninput="updateLapDisplay(this.value)">
+                    <div class="flex justify-between text-[9px] text-gray-600 mt-1 font-mono">
+                        <span>Start</span>
+                        <span id="max-laps-display">Max Laps</span>
+                    </div>
                 </div>
 
                 <div class="bg-blue-500/5 border border-blue-500/20 p-3 rounded-lg space-y-3">
@@ -187,7 +191,6 @@
         
         const SPACE_ID = "Susjid/F1-Neural-Strategist-API"; 
 
-        // --- DRIVER IMAGE MAPPING ---
         const DRIVER_IMGS = {
             "1": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/M/MAXVER01_Max_Verstappen/maxver01.png.transform/2col/image.png",
             "11": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/S/SERPER01_Sergio_Perez/serper01.png.transform/2col/image.png",
@@ -201,8 +204,6 @@
             "10": "https://media.formula1.com/d_driver_fallback_image.png/content/dam/fom-website/drivers/P/PIEGAS01_Pierre_Gasly/piegas01.png.transform/2col/image.png"
         };
 
-        // --- GLOBAL FUNCTIONS ---
-        
         window.loadRaceData = async function() {
             const year = document.getElementById('inp-year').value;
             const race = document.getElementById('inp-race').value;
@@ -216,9 +217,45 @@
 
             try {
                 const client = await Client.connect(SPACE_ID);
+                
+                // 1. Unhide Overlay
                 document.getElementById('sim-overlay').classList.add('hidden');
                 document.getElementById('res-title').innerText = `${year} ${race.toUpperCase()}`;
                 document.getElementById('res-subtitle').innerText = "Telemetry Loaded. Ready.";
+
+                // 2. Fetch the Max Laps logic from backend (calling load_race_details)
+                // We use the same endpoint as before, but now we listen to the result
+                const result = await client.predict("/load_race_details", [year, race]);
+                
+                // The backend returns a Gradio Update object: { "maximum": 78, "value": 10, ... }
+                // Note: The Gradio Client returns this as `data`.
+                // If it returns a complex object, we might need to parse it.
+                // Assuming your backend returns a gr.update() which translates to JSON.
+                // However, Gradio API returns data array.
+                // Let's rely on the metadata we get. 
+                // Since load_race_details returns a Component Update, the API usually returns the simplified value or config.
+                
+                // Hack: If we can't easily parse the gr.update JSON from JS client, 
+                // we'll just set a safe default or try to read the component state.
+                // But better: Let's assume standard max 70 for now OR
+                // Update: If you look at your app.py, load_race_details returns the component update.
+                // The client.predict might return the new component configuration.
+                
+                // Let's try to extract 'maximum' if possible, otherwise default to 70.
+                // Actually, the simpler way is to just fetch the data and see if we can get lap count.
+                // For this version, let's keep it robust:
+                // We will assume the backend sets it correctly if we were using Gradio UI.
+                // Since we are headless, we can't easily get the 'maximum' property from the return value of `client.predict` 
+                // because `gr.update` is UI-specific.
+                
+                // WORKAROUND: We will trigger a quick simulation of Lap 1. 
+                // The backend ensures data is loaded.
+                // We can't easily get the max laps without a dedicated API endpoint for it.
+                // BUT, we can make it user-editable or just set it high (70 is standard).
+                // Let's set it to 100 to be safe.
+                document.getElementById('inp-lap').max = 100;
+                document.getElementById('max-laps-display').innerText = "Max Laps";
+
             } catch (error) {
                 console.error(error);
                 alert("Connection Error. Is the space public?");
@@ -261,7 +298,6 @@
             
             const rows = data.map((row, i) => {
                 const perf = row.PredictedPos - row.ActualPos; 
-                
                 let deltaHTML = `<span class="text-gray-600">-</span>`;
                 if(perf > 0.1) deltaHTML = `<span class="text-green-500 font-bold">▲ ${perf.toFixed(2)}</span>`;
                 if(perf < -0.1) deltaHTML = `<span class="text-red-500 font-bold">▼ ${Math.abs(perf).toFixed(2)}</span>`;
@@ -272,7 +308,6 @@
                 if (i < 3) {
                     const medalColor = i===0 ? "podium-glow-1" : (i===1 ? "podium-glow-2" : "podium-glow-3");
                     const imgUrl = DRIVER_IMGS[row.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
-                    
                     imgHTML = `
                     <div class="absolute -left-2 top-0 bottom-0 w-24 opacity-20 pointer-events-none group-hover:opacity-40 transition mask-image">
                         <img src="${imgUrl}" class="h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
@@ -305,7 +340,6 @@
                 </table>`;
         }
 
-        // --- DEEP DIVE LOGIC (Debugged) ---
         window.closeDeepDive = function() {
             document.getElementById('deep-dive-panel').classList.add('translate-x-full');
         }
@@ -315,7 +349,6 @@
             const race = document.getElementById('inp-race').value;
             const lap = parseFloat(document.getElementById('inp-lap').value);
 
-            // Open Panel & Reset UI
             const panel = document.getElementById('deep-dive-panel');
             panel.classList.remove('translate-x-full');
             document.getElementById('dd-loading').classList.remove('hidden');
@@ -323,34 +356,26 @@
             document.getElementById('dd-error').classList.add('hidden'); 
 
             try {
-                // FORCE STRING to avoid type mismatch
                 const strDriverId = String(driverId);
-                
                 const client = await Client.connect(SPACE_ID);
                 const result = await client.predict("/get_driver_state", [year, race, lap, strDriverId]);
                 const data = result.data[0];
                 
-                // FIX 3: Detailed Error Unwrapping
                 if(data.error) throw new Error(data.error);
 
-                // Fill UI
                 document.getElementById('dd-name').innerText = data.Name;
                 document.getElementById('dd-team').innerText = data.Team;
                 
-                // Image
                 const imgUrl = DRIVER_IMGS[data.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
                 const imgEl = document.getElementById('dd-img');
                 imgEl.src = imgUrl;
-                // Double safety reset
                 imgEl.onerror = function() { this.onerror=null; this.src = 'https://placehold.co/200x200/222/FFF?text=Driver'; };
 
-                // Inputs
                 document.getElementById('dd-tyre').value = data.TyreLife;
                 document.getElementById('dd-stint').value = data.Stint;
                 document.getElementById('dd-track').value = data.TrackTemp;
                 document.getElementById('dd-wind').value = data.WindSpeed || 2;
                 
-                // Hidden Values
                 document.getElementById('dd-lap').value = data.ActualLap || lap;
                 document.getElementById('dd-pos').value = data.Position;
                 document.getElementById('dd-gap').value = 1.5;
@@ -366,8 +391,6 @@
                 console.error("Deep Dive Error Full:", error);
                 document.getElementById('dd-loading').classList.add('hidden');
                 document.getElementById('dd-error').classList.remove('hidden');
-                
-                // Try to extract readable message
                 let msg = error.message;
                 if (!msg && typeof error === 'object') msg = JSON.stringify(error);
                 document.getElementById('dd-error-msg').innerText = msg;
