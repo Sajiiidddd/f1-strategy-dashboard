@@ -135,7 +135,7 @@
             
             <div class="flex items-center gap-4 bg-gray-900/50 p-4 rounded-lg border border-gray-800 relative overflow-hidden">
                 <div class="w-16 h-16 bg-gray-800 rounded-full flex items-center justify-center overflow-hidden border border-gray-700">
-                    <img id="dd-img" src="" class="w-full h-full object-cover" onerror="this.src='https://media.formula1.com/image/upload/v1677244985/fom-website/2023/Misc/driver-fallback.png'">
+                    <img id="dd-img" src="" class="w-full h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
                 </div>
                 <div>
                     <h2 class="text-xl font-bold text-white leading-none brand-font" id="dd-name">--</h2>
@@ -146,6 +146,11 @@
             <div id="dd-loading" class="hidden py-10 text-center">
                 <div class="w-8 h-8 border-2 border-[#FF1801] border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
                 <p class="text-xs text-gray-500">Fetching Telemetry...</p>
+            </div>
+            
+            <div id="dd-error" class="hidden py-6 text-center bg-red-500/10 border border-red-500/20 rounded p-4">
+                <p class="text-red-400 font-bold text-sm mb-1">Telemetry Error</p>
+                <p id="dd-error-msg" class="text-xs text-gray-400">Unable to load driver data.</p>
             </div>
 
             <div id="dd-content" class="space-y-6 hidden">
@@ -197,7 +202,6 @@
         };
 
         // --- GLOBAL FUNCTIONS ---
-        // These must be attached to window to work with HTML onclick=""
         
         window.loadRaceData = async function() {
             const year = document.getElementById('inp-year').value;
@@ -258,11 +262,6 @@
             const rows = data.map((row, i) => {
                 // Correct Logic: Positive = Improved (Predicted higher than Actual)
                 const perf = row.PredictedPos - row.ActualPos; 
-                // Actual 1, Pred 5 -> Diff 4. (Overperformed? No, Wait.)
-                // Actually:
-                // Actual 1 (Winner). Predicted 5. 
-                // That means the driver BEAT the prediction by 4 places.
-                // So (Pred 5 - Actual 1) = +4. Positive = Good.
                 
                 let deltaHTML = `<span class="text-gray-600">-</span>`;
                 if(perf > 0.1) deltaHTML = `<span class="text-green-500 font-bold">▲ ${perf.toFixed(2)}</span>`;
@@ -274,11 +273,12 @@
                 
                 if (i < 3) {
                     const medalColor = i===0 ? "podium-glow-1" : (i===1 ? "podium-glow-2" : "podium-glow-3");
-                    const imgUrl = DRIVER_IMGS[row.Driver] || 'https://media.formula1.com/image/upload/v1677244985/fom-website/2023/Misc/driver-fallback.png';
+                    // Safe Fallback for Podium Images in Table
+                    const imgUrl = DRIVER_IMGS[row.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
                     
                     imgHTML = `
                     <div class="absolute -left-2 top-0 bottom-0 w-24 opacity-20 pointer-events-none group-hover:opacity-40 transition mask-image">
-                        <img src="${imgUrl}" class="h-full object-cover driver-mask">
+                        <img src="${imgUrl}" class="h-full object-cover driver-mask" onerror="this.onerror=null;this.src='https://placehold.co/200x200/222/FFF?text=Driver';">
                     </div>`;
                     rowClass += ` ${medalColor} bg-white/5`;
                 }
@@ -308,7 +308,7 @@
                 </table>`;
         }
 
-        // --- DEEP DIVE LOGIC (Attached to Window) ---
+        // --- DEEP DIVE LOGIC ---
         window.closeDeepDive = function() {
             document.getElementById('deep-dive-panel').classList.add('translate-x-full');
         }
@@ -318,26 +318,31 @@
             const race = document.getElementById('inp-race').value;
             const lap = parseFloat(document.getElementById('inp-lap').value);
 
-            // Open Panel
+            // Open Panel & Reset UI
             const panel = document.getElementById('deep-dive-panel');
             panel.classList.remove('translate-x-full');
             document.getElementById('dd-loading').classList.remove('hidden');
             document.getElementById('dd-content').classList.add('hidden');
+            document.getElementById('dd-error').classList.add('hidden'); // Hide previous errors
 
             try {
                 const client = await Client.connect(SPACE_ID);
                 const result = await client.predict("/get_driver_state", [year, race, lap, driverId]);
                 const data = result.data[0];
                 
+                // Detailed Error Handling
                 if(data.error) throw new Error(data.error);
 
                 // Fill UI
                 document.getElementById('dd-name').innerText = data.Name;
                 document.getElementById('dd-team').innerText = data.Team;
                 
-                // Image
-                const imgUrl = DRIVER_IMGS[data.Driver] || 'https://media.formula1.com/image/upload/v1677244985/fom-website/2023/Misc/driver-fallback.png';
-                document.getElementById('dd-img').src = imgUrl;
+                // Image (Safe Fallback)
+                const imgUrl = DRIVER_IMGS[data.Driver] || 'https://placehold.co/200x200/222/FFF?text=Driver';
+                const imgEl = document.getElementById('dd-img');
+                imgEl.src = imgUrl;
+                // Double safety reset in JS in case HTML attribute fails
+                imgEl.onerror = function() { this.src = 'https://placehold.co/200x200/222/FFF?text=Driver'; };
 
                 // Inputs
                 document.getElementById('dd-tyre').value = data.TyreLife;
@@ -345,7 +350,7 @@
                 document.getElementById('dd-track').value = data.TrackTemp;
                 document.getElementById('dd-wind').value = data.WindSpeed || 2;
                 
-                // Hidden
+                // Hidden Values
                 document.getElementById('dd-lap').value = data.ActualLap || lap;
                 document.getElementById('dd-pos').value = data.Position;
                 document.getElementById('dd-gap').value = 1.5;
@@ -358,8 +363,11 @@
                 document.getElementById('dd-result').innerText = "--";
 
             } catch (error) {
-                alert("Error fetching driver: " + error.message);
-                panel.classList.add('translate-x-full');
+                console.error("Deep Dive Error:", error);
+                document.getElementById('dd-loading').classList.add('hidden');
+                document.getElementById('dd-error').classList.remove('hidden');
+                // Show the specific error message from the backend
+                document.getElementById('dd-error-msg').innerText = error.message;
             }
         }
 
@@ -370,12 +378,12 @@
                 parseFloat(document.getElementById('dd-tyre').value),
                 parseFloat(document.getElementById('dd-stint').value),
                 parseFloat(document.getElementById('dd-gap').value),
-                false, // Rain manual override not in UI, defaulting false for simplicity
+                false, 
                 parseFloat(document.getElementById('dd-air').value),
                 parseFloat(document.getElementById('dd-track').value),
                 parseFloat(document.getElementById('dd-wind').value),
                 parseFloat(document.getElementById('dd-speed').value),
-                false, // DRS
+                false, 
                 parseFloat(document.getElementById('dd-time').value)
             ];
 
